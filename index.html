@@ -491,7 +491,7 @@ textarea.field{width:100%; min-height:150px; padding:12px 14px; resize:vertical;
 'use strict';
 
 /* ---------- Constants ---------- */
-const APP_VERSION = '2.8.1';
+const APP_VERSION = '2.8.2';
 const KEY = 'basket.v1';
 const GOOD_KEY = 'basket.v1.lastgood';
 const MAX_REMOVED = 100;
@@ -899,14 +899,13 @@ function addItem(raw, opts){
     if (same.done) {
       same.done = false; same.doneAt = null; same.updatedAt = Date.now();
       same.addedAt = Date.now(); same.addedDev = DEV; same.addedBy = myName() || null;
-      if (qty) same.qty = qty;
+      same.qty = qty || 1;   // a fresh shop: 1 unless she says otherwise, not whatever she bought last time
       touchHistory(same.name);
       if (opts.quiet) return true;
       save(); render(); added(same.id, `${same.name}${qtyLabel(same.qty)} is back on the list`);
     } else if (qty && qty !== same.qty) {
       if (!opts.quiet) snapshot();
       same.qty = qty; same.updatedAt = Date.now();
-      histFor(same.name).qty = qty;
       if (opts.quiet) return true;
       save(); render(); added(same.id, `${same.name} is now ×${qty}`, true);
     } else if (!opts.quiet) {
@@ -920,7 +919,6 @@ function addItem(raw, opts){
     order:nextOrder(shopId), addedAt:Date.now(), updatedAt:Date.now() };
   state.items.push(item);
   touchHistory(name, shop ? { shopId, sectionId } : null);
-  if (parsed.qty) histFor(name).qty = parsed.qty;
   if (opts.quiet) return true;
   save(); render();
   const elsewhere = state.items.find(i => i.id !== item.id && i.shopId !== shopId && key(i.name) === k && !i.done);
@@ -928,13 +926,10 @@ function addItem(raw, opts){
   added(item.id, elsewhere ? `Also on ${es ? es.name : 'your list'}` : '');
   return true;
 }
-// The quantity she last used for an item, for one-tap adds.
-const usualQty = name => { const h = state.history[key(name)]; return h && h.qty > 1 ? h.qty : null; };
 
 function setQty(id, q){
   const it = itemById(id); if (!it) return;
   it.qty = clampQty(q); it.updatedAt = Date.now();
-  histFor(it.name).qty = it.qty;
   save(); render();
 }
 
@@ -942,7 +937,7 @@ function addDue(names){
   if (!names.length) return;
   snapshot();
   let n = 0;
-  names.forEach(nm => { if (addItem(nm, { qty:usualQty(nm), quiet:true })) n++; });
+  names.forEach(nm => { if (addItem(nm, { quiet:true })) n++; });
   save(); render();
   toast(`Added ${n} ${n === 1 ? 'item' : 'items'}`, true);
 }
@@ -1341,7 +1336,7 @@ function renderSuggest(){
     STAPLES.forEach(n => { if (picks.length < 8 && !have.has(fold(n)) && !onTab.has(fold(n))) { picks.push(n); have.add(fold(n)); } });
     if (picks.length) {
       html = '<p class="sug-label">Quick add</p><div class="chips scroll">'
-        + picks.map(n => `<button type="button" class="chip" data-add="${esc(n)}">${esc(n)}${qtyLabel(usualQty(n) || 1)}</button>`).join('')
+        + picks.map(n => `<button type="button" class="chip" data-add="${esc(n)}">${esc(n)}</button>`).join('')
         + '</div>';
     }
   }
@@ -1358,7 +1353,7 @@ function renderDue(){
     + '<div class="due-head"><span>Due again</span><button type="button" class="due-skip" data-act="dueHide">Not today</button></div>'
     + '<div class="chips">' + due.map(h => {
         const st = buyStats(h);
-        return `<button type="button" class="chip" data-act="dueOne" data-name="${esc(h.name)}" title="Usually every ${esc(fmtGap(st.every))}">${esc(h.name)}${qtyLabel(usualQty(h.name) || 1)}</button>`;
+        return `<button type="button" class="chip" data-act="dueOne" data-name="${esc(h.name)}" title="Usually every ${esc(fmtGap(st.every))}">${esc(h.name)}</button>`;
       }).join('') + '</div>'
     + (due.length > 1 ? `<button type="button" class="btn primary due-all" data-act="dueAll">Add all ${due.length}</button>` : '')
     + '</section>';
@@ -1577,7 +1572,7 @@ suggestEl.addEventListener('mousedown', e => e.preventDefault());
 suggestEl.addEventListener('click', e => {
   const add = e.target.closest('[data-add]');
   const forget = e.target.closest('[data-forget]');
-  if (add) { addItem(add.dataset.add, { qty:usualQty(add.dataset.add) }); addInput.value = ''; renderSuggest(); }
+  if (add) { addItem(add.dataset.add); addInput.value = ''; renderSuggest(); }
   else if (forget) { delete state.history[forget.dataset.forget]; save(); renderSuggest(); }
 });
 
@@ -1592,7 +1587,7 @@ document.addEventListener('click', e => {
   else if (b.dataset.act === 'addShop') openAddShop({});
   else if (b.dataset.act === 'addMenu') openAddMenu();
   else if (b.dataset.act === 'joinStart') openJoinShared('');
-  else if (b.dataset.act === 'dueOne') { const n = b.dataset.name; addItem(n, { qty:usualQty(n) }); }
+  else if (b.dataset.act === 'dueOne') { const n = b.dataset.name; addItem(n); }
   else if (b.dataset.act === 'dueAll') addDue(dueItems(tabShopId()).map(h => h.name));
   else if (b.dataset.act === 'dueHide') {
     const t = new Date(); t.setHours(24, 0, 0, 0);   // hide until midnight
