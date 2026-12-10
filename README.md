@@ -61,6 +61,12 @@ Everything comes across: private shops, hidden tabs, history and shared lists. T
 
 From 1 December to 6 January the app dresses up by itself: a tinsel garland with twinkling fairy lights and baubles under the header, light snow in the header, and a Santa hat, holly and fairy lights on the trolley. Settings, Christmas decorations turns it off (per phone). Phones set to reduce motion get the decorations without the twinkling or snow. Christmas food (puddings, yule logs, crackers, turkey foil and so on) files into the right aisles all year.
 
+While the decorations are up, a countdown sits under the shop name ("15 sleeps till Christmas", then Christmas Eve, Christmas Day, Boxing Day, New Year's Eve and New Year's Day). Christmas food has its own drawings in the trolley: turkey with paper frills, Christmas pudding, crackers, mince pies, chocolate coins, candy canes, gingerbread men, yule log, Christmas cake, pigs in blankets, a sprout stalk, tinsel and fairy lights.
+
+## That's everything!
+
+Ticking off the last thing on a list sets off a burst over the trolley and "That's everything!": snow and gold sparkles while the Christmas decorations are up, confetti the rest of the year. Phones set to reduce motion get the words only.
+
 ## Backups
 
 - **Automatic, once a day.** A few seconds after the app opens with signal, each phone saves a full copy of everything (every list, shared or not, meals, history, saved barcodes) to Firebase at `lists/{backupId}`, apart from any shared list. Copies kept: one a day for 14 days, then one a week for 12 weeks, and never fewer than the newest 5. Recipe screenshots are copied once each and kept. No setup needed: it uses the same Firestore rules as sharing.

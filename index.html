@@ -90,6 +90,16 @@ body.xmas main{padding-top:30px}
 .titlerow > :first-child{min-width:0}
 h1{margin:0; font:700 26px/1.1 var(--round); letter-spacing:-.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 #subtitle{margin:2px 0 0; font-size:13px; opacity:.85; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+/* a gift tag hanging off the garland: takes no room in the header */
+#countdown{position:absolute; right:14px; top:100%; margin:5px 0 0; z-index:4; display:flex; align-items:center; gap:5px; padding:4px 10px 4px 7px; border-radius:8px; background:#FFF8E6; color:#A3231F; font-size:12.5px; font-weight:700; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,.18); transform:rotate(-3deg); transform-origin:70% -10px; pointer-events:none}
+#countdown::before{content:''; position:absolute; left:70%; top:-9px; width:1.5px; height:10px; background:#C9A43A}
+#countdown[hidden]{display:none}
+#countdown svg{width:14px; height:14px; flex:none}
+#countdown svg path{fill:#2E8B57}
+.cheer{position:fixed; z-index:72; left:50%; padding:10px 18px; border-radius:20px; background:var(--accent); color:#fff; font-weight:700; font-size:17px; white-space:nowrap; box-shadow:0 6px 20px rgba(0,0,0,.22); pointer-events:none}
+.bit{position:fixed; z-index:71; left:0; top:0; pointer-events:none}
+.bit.flake{border-radius:50%; background:#fff; box-shadow:0 0 0 1px rgba(90,110,130,.22), 0 1px 3px rgba(0,0,0,.15)}
+.bit.star{clip-path:polygon(50% 0, 61% 36%, 100% 50%, 61% 64%, 50% 100%, 39% 64%, 0 50%, 39% 36%)}
 .actions{display:flex; gap:6px; flex:none}
 .icon{
   width:38px; height:38px; border:0; border-radius:19px; background:rgba(255,255,255,.16);
@@ -475,6 +485,7 @@ textarea.field{width:100%; min-height:150px; padding:12px 14px; resize:vertical;
     </div>
   </div>
   <div id="garland" aria-hidden="true"></div>
+  <p id="countdown" hidden></p>
 </header>
 
 <main>
@@ -516,7 +527,7 @@ textarea.field{width:100%; min-height:150px; padding:12px 14px; resize:vertical;
 'use strict';
 
 /* ---------- Constants ---------- */
-const APP_VERSION = '2.9.0';
+const APP_VERSION = '2.9.1';
 const KEY = 'basket.v1';
 const GOOD_KEY = 'basket.v1.lastgood';
 const MAX_REMOVED = 100;
@@ -968,6 +979,59 @@ function addDue(names){
 }
 
 const ticking = new Set();
+/* Days to Christmas, under the shop name, while the decorations are up. */
+const TREE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l2.2 3.6H9l2.6 4H10l3 4.4H3l3-4.4H4.4L7 4.6H5.8Z" fill="#7BD88F"/><rect x="7" y="13" width="2" height="2.4" fill="#C98A45"/><circle cx="8" cy="1.4" r="1.4" fill="#FFD45C"/></svg>';
+function countdownText(d = new Date()){
+  const m = d.getMonth(), day = d.getDate();
+  if (m === 11 && day <= 23) { const n = 25 - day; return `${n} ${n === 1 ? 'sleep' : 'sleeps'} till Christmas`; }
+  if (m === 11 && day === 24) return 'Christmas Eve! 1 more sleep';
+  if (m === 11 && day === 25) return 'Happy Christmas!';
+  if (m === 11 && day === 26) return 'Happy Boxing Day';
+  if (m === 11 && day === 31) return "Happy New Year's Eve";
+  if (m === 0 && day === 1) return 'Happy New Year!';
+  return '';
+}
+function updateCountdown(){
+  const el = $('#countdown'); if (!el) return;
+  const t = xmasOn() ? countdownText() : '';
+  el.hidden = !t;
+  if (t && el.dataset.t !== t) { el.dataset.t = t; el.innerHTML = TREE + esc(t); }
+}
+
+/* Ticking the last thing off: a burst over the trolley and "That's everything!". All year: snow and
+   gold sparkles while the decorations are up, confetti the rest of the year. Words only for reduced motion. */
+function celebrate(){
+  const t = dock.hidden ? null : dock.querySelector('svg.trolley').getBoundingClientRect();
+  const cx = t ? t.left + t.width / 2 : innerWidth / 2, cy = t ? t.top + t.height * .3 : innerHeight * .7;
+  const msg = document.createElement('div');
+  msg.className = 'cheer'; msg.textContent = "That's everything!"; msg.style.top = Math.max(80, cy - 96) + 'px';
+  document.body.appendChild(msg);
+  const done = () => msg.remove();
+  if (!msg.animate) { setTimeout(done, 2200); return; }
+  msg.animate([{ opacity:0, transform:'translate(-50%, 12px) scale(.85)' }, { opacity:1, transform:'translate(-50%, 0) scale(1.06)', offset:.12 },
+    { opacity:1, transform:'translate(-50%, 0) scale(1)', offset:.2 }, { opacity:1, transform:'translate(-50%, 0)', offset:.82 }, { opacity:0, transform:'translate(-50%, -14px)' }],
+    { duration:2400, easing:'ease-out', fill:'forwards' }).finished.then(done, done);
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const xm = xmasOn();
+  const party = ['#F5A524', '#E5484D', '#30A46C', '#3E63DD', '#D6409F', '#FFC53D', '#12A594'];
+  for (let i = 0; i < 46; i++) {
+    const b = document.createElement('i'), kind = xm ? (i % 5 < 3 ? 'flake' : i % 5 === 3 ? 'star' : 'paper') : 'paper';
+    const size = kind === 'flake' ? 5 + Math.random() * 6 : kind === 'star' ? 10 + Math.random() * 6 : 6 + Math.random() * 4;
+    b.className = 'bit ' + kind;
+    b.style.width = size + 'px'; b.style.height = (kind === 'paper' ? size * 1.6 : size) + 'px';
+    if (kind === 'star') b.style.background = '#F2C230';
+    if (kind === 'paper') b.style.background = xm ? (i % 2 ? '#D7312E' : '#2E8B57') : party[i % party.length];
+    document.body.appendChild(b);
+    const a = (-160 + Math.random() * 140) * Math.PI / 180, v = 110 + Math.random() * 170;
+    const dx = Math.cos(a) * v, up = Math.sin(a) * v, spin = (Math.random() - .5) * 720;
+    const x0 = cx - size / 2 + (Math.random() - .5) * 40, y0 = cy;
+    const gone = () => b.remove();
+    b.animate([{ transform:`translate(${x0}px, ${y0}px) rotate(0) scale(.6)`, opacity:1 },
+      { transform:`translate(${x0 + dx * .6}px, ${y0 + up}px) rotate(${spin * .4}deg) scale(1)`, opacity:1, offset:.35, easing:'cubic-bezier(.4, 0, .9, .6)' },
+      { transform:`translate(${x0 + dx}px, ${y0 + up + 220 + Math.random() * 80}px) rotate(${spin}deg) scale(.9)`, opacity:0 }],
+      { duration:1500 + Math.random() * 700, easing:'cubic-bezier(.15, .7, .4, 1)', fill:'forwards' }).finished.then(gone, gone);
+  }
+}
 function toggleDone(id){
   const it = itemById(id);
   if (!it || ticking.has(id)) return;
@@ -975,16 +1039,19 @@ function toggleDone(id){
     ticking.delete(id);
     const cur = itemById(id); if (!cur) return;
     const h = histFor(cur.name);
+    let last = false;   // this tick finished the list
     if (!cur.done) {
       cur.done = true; cur.doneAt = Date.now();
       h.buys.push(cur.doneAt);                         // record a purchase
       if (h.buys.length > 15) h.buys = h.buys.slice(-15);
+      last = tabItems().length > 0 && tabItems().every(i => i.done);
     } else {
       h.buys = h.buys.filter(t => t !== cur.doneAt);   // unticked by mistake: undo that purchase
       cur.done = false; cur.doneAt = null;
     }
     cur.updatedAt = Date.now();
     save(); render();
+    if (last) celebrate();
   };
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const row = document.querySelector(`.row.item[data-id="${CSS.escape(id)}"]`);
@@ -1002,7 +1069,7 @@ function toggleDone(id){
     apply();
     if (!it.done) bumpTrolley();
   }
-  if (!it.done && !state.trolleyHinted) { state.trolleyHinted = true; setTimeout(() => toast('In the trolley. Swipe up on it to see what you have got.'), 900); }
+  if (!it.done && !state.trolleyHinted) { state.trolleyHinted = true; const hint = () => document.querySelector('.cheer') ? setTimeout(hint, 600) : toast('In the trolley. Swipe up on it to see what you have got.'); setTimeout(hint, 900); }
 }
 
 // If the destination already has this item waiting, merge rather than duplicate.
@@ -1229,6 +1296,7 @@ function renderHeader(){
   const items = tabItems();
   const todo = items.filter(i => !i.done).length, got = items.filter(i => i.done).reduce((n, i) => n + qtyOf(i), 0);
   $('#title').textContent = shop ? shop.name : 'Shopping list';
+  if (typeof updateCountdown === 'function') updateCountdown();
   $('#subtitle').textContent = todo
     ? `${todo} to get${got ? `, ${got} in the trolley` : ''}`
     : (got ? `All done, ${got} in the trolley` : 'Nothing to get yet');
@@ -3049,7 +3117,7 @@ const D = {
   can:(x,y,c)=>`<rect x="${x-8}" y="${y-30}" width="16" height="30" rx="2" fill="${c}" stroke="${E}"/><ellipse cx="${x}" cy="${y-30}" rx="8" ry="2.5" fill="#D7DCDF" stroke="${E}"/><rect x="${x-8}" y="${y-22}" width="16" height="12" fill="${LBL}"/>`,
   tin:(x,y,c,lab)=>`<rect x="${x-11}" y="${y-26}" width="22" height="26" fill="${c}" stroke="${E}"/><ellipse cx="${x}" cy="${y-26}" rx="11" ry="3.5" fill="#D7DCDF" stroke="${E}"/><rect x="${x-11}" y="${y-19}" width="22" height="11" fill="${lab||LBL}"/>`,
   jar:(x,y,c,lid)=>`<rect x="${x-10}" y="${y-28}" width="20" height="28" rx="5" fill="${c}" stroke="${E}" opacity=".95"/><rect x="${x-11}" y="${y-33}" width="22" height="7" rx="2" fill="${lid||'#3A3F42'}"/><rect x="${x-10}" y="${y-20}" width="20" height="9" fill="${LBL}"/>`,
-  box:(x,y,c,h,lab)=>`<rect x="${x-13}" y="${y-(h||38)}" width="26" height="${h||38}" rx="2.5" fill="${c}" stroke="${E}"/><rect x="${x-9}" y="${y-(h||38)+8}" width="18" height="14" rx="2" fill="${lab||LBL}"/>`,
+  box:(x,y,c,h,lab)=>`<rect x="${x-13}" y="${y-(h||38)}" width="26" height="${h||38}" rx="2.5" fill="${c}" stroke="${E}"/><rect x="${x-9}" y="${y-(h||38)+8}" width="18" height="14" rx="2" fill="${typeof lab === 'string' ? lab : LBL}"/>`,
   bag:(x,y,c,lab)=>`<path d="M${x-13} ${y} V${y-36} q13 -8 26 0 V${y} Z" fill="${c}" stroke="${E}"/><rect x="${x-9}" y="${y-26}" width="18" height="12" rx="2" fill="${lab||LBL}"/>`,
   tub:(x,y,c,lid)=>`<path d="M${x-14} ${y-22} h28 l-3 22 h-22 Z" fill="${c}" stroke="${E}"/><rect x="${x-15}" y="${y-26}" width="30" height="5" rx="2" fill="${lid||'#fff'}" stroke="${E}"/>`,
   pot:(x,y,c,lid)=>`<path d="M${x-9} ${y-20} h18 l-2 20 h-14 Z" fill="${c}" stroke="${E}"/><rect x="${x-10}" y="${y-24}" width="20" height="5" rx="2" fill="${lid||'#E8E8E8'}" stroke="${E}"/>`,
@@ -3233,7 +3301,58 @@ const D = {
   generic_fruit:(x,y,c,_,s)=>{ const r=9+s%4, c2=['#6DBE5A','#D6544F','#F2A93B','#F2D04B'][s%4]; return `<circle cx="${x-5}" cy="${y-r}" r="${r}" fill="${c2}" stroke="${E}"/><circle cx="${x+7}" cy="${y-r+2}" r="${r-2}" fill="${c}" stroke="${E}"/><path d="M${x-5} ${y-2*r} q2 -5 5 -6" stroke="#5B3A1E" stroke-width="2" fill="none"/>`; },
 };
 // name keyword -> [drawing, colour]. Order matters: first match wins. Keep specific words before general ones.
+// Christmas food and decorations (all year: they're just what these things look like)
+const HOLLY = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k || 1})"><path d="M0 0 q-3 -4 -7 -3 q0 -3 -3 -4 q2 -2 1 -5 q4 1 6 -1 q1 3 4 4 q-2 3 -1 6Z" fill="#2E7D3B"/><path d="M0 0 q3 -4 7 -3 q0 -3 3 -4 q-2 -2 -1 -5 q-4 1 -6 -1 q-1 3 -4 4 q2 3 1 6Z" fill="#3B8F46"/><circle cx="-1.6" cy="-1" r="2" fill="#D32F2F"/><circle cx="1.8" cy="-1.6" r="2" fill="#E53935"/><circle cx=".2" cy="1.4" r="1.9" fill="#C62828"/></g>`;
+Object.assign(D, {
+  turkey:(x,y)=>`<path d="M${x+7} ${y-15} l10 -10 M${x+9} ${y-8} l12 -5" stroke="#B97534" stroke-width="6.5" stroke-linecap="round"/>`
+    + `<path d="M${x+15} ${y-30} l2 -2 l1 2.4 l2 -2 l.8 2.6 l2 -1.4 l-1.6 4.6 l-4.4 -1.6 Z M${x+20} ${y-17} l2 -2.6 l1.4 2.2 l1.6 -2.4 l1.2 2.4 l1.8 -1.2 l-.6 4.6 l-5 -.4 Z" fill="#fff" stroke="${E}"/>`
+    + `<ellipse cx="${x-2}" cy="${y-12}" rx="18" ry="12.5" fill="#D38F45" stroke="${E}"/><ellipse cx="${x-7}" cy="${y-17}" rx="8" ry="3.8" fill="#EDB873" opacity=".85"/><path d="M${x-14} ${y-6} q12 5 24 0" stroke="rgba(0,0,0,.12)" stroke-width="2" fill="none"/>`,
+  pudding:(x,y)=>`<path d="M${x-15} ${y} V${y-8} Q${x-15} ${y-27} ${x} ${y-27} Q${x+15} ${y-27} ${x+15} ${y-8} V${y} Z" fill="#5C3521" stroke="${E}"/>`
+    + [[-8,-9],[-2,-5],[5,-10],[9,-4],[-10,-3],[2,-14]].map(([a,b])=>`<circle cx="${x+a}" cy="${y+b}" r="1.3" fill="#2E170B"/>`).join('')
+    + `<path d="M${x-12} ${y-17} Q${x-7} ${y-27} ${x} ${y-27} Q${x+7} ${y-27} ${x+12} ${y-17} q-2 5 -4 .5 q-2 6 -5 1 q-3 5 -5 -.5 q-3 4 -4.5 -1 q-2 3 -3.5 0 Z" fill="#F7F1E3"/>` + HOLLY(x, y - 27),
+  cracker:(x,y)=>`<g transform="rotate(-12 ${x} ${y - 8})"><path d="M${x-11} ${y-14} l-5 3 l-6 -4 v14 l6 -4 l5 3 Z M${x+11} ${y-14} l5 3 l6 -4 v14 l-6 -4 l-5 3 Z" fill="#E7B83E" stroke="${E}"/>`
+    + `<rect x="${x-11}" y="${y-15}" width="22" height="12" rx="2" fill="#C8102E" stroke="${E}"/><path d="M${x-7} ${y-15} v12 M${x+7} ${y-15} v12" stroke="#E7B83E" stroke-width="2"/><circle cx="${x}" cy="${y-9}" r="2.4" fill="#F6D776"/></g>`,
+  mincebox:(x,y)=>`<rect x="${x-16}" y="${y-22}" width="32" height="22" rx="2.5" fill="#1F6B45" stroke="${E}"/><rect x="${x-13}" y="${y-18}" width="26" height="11" rx="2" fill="#F5EBD6"/>`
+    + [-8,0,8].map(o=>`<circle cx="${x+o}" cy="${y-12.5}" r="3.7" fill="#C98A45" stroke="#B57834" stroke-width=".8"/><path d="M${x+o} ${y-15} l.7 1.6 h1.7 l-1.4 1 l.6 1.7 l-1.6 -1 l-1.6 1 l.6 -1.7 l-1.4 -1 h1.7 Z" fill="#F6DFAE"/>`).join('')
+    + `<rect x="${x-16}" y="${y-5}" width="32" height="3" fill="#C8102E"/>`,
+  coins:(x,y)=>`<path d="M${x-13} ${y} q-4 -14 4 -22 h18 q8 8 4 22 Z" fill="rgba(200,16,46,.18)" stroke="#C8102E" stroke-width="1.2"/>`
+    + [[-6,-5],[2,-4],[8,-8],[-4,-12],[5,-15],[-1,-19]].map(([a,b])=>`<circle cx="${x+a}" cy="${y+b}" r="4.6" fill="#E9B93A" stroke="#B8892A"/><circle cx="${x+a}" cy="${y+b}" r="2.6" fill="none" stroke="#F8DE86" stroke-width="1"/>`).join('')
+    + `<path d="M${x-13} ${y-2} l26 -18 M${x-12} ${y-12} l20 -10 M${x-11} ${y-20} l24 18 M${x-3} ${y-22} l16 12" stroke="#C8102E" stroke-width=".8" opacity=".5"/><path d="M${x-6} ${y-23} q6 -3 12 0 l-3 3 h-6 Z" fill="#C8102E"/>`,
+  candycane:(x,y)=>[[-5,0],[5,-3]].map(([o,u])=>{ const d=`M${x+o} ${y} V${y-26+u} q0 -8 6 -8 q6 0 6 6`;
+    return `<path d="${d}" stroke="rgba(0,0,0,.18)" stroke-width="6.6" fill="none" stroke-linecap="round"/><path d="${d}" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/><path d="${d}" stroke="#D32F2F" stroke-width="5" fill="none" stroke-dasharray="3 3.4"/>`; }).join(''),
+  gingerman:(x,y)=>`<path d="M${x-5} ${y-19} l-8 4 M${x+5} ${y-19} l8 4 M${x-3} ${y-9} l-4 8 M${x+3} ${y-9} l4 8" stroke="#C17A3A" stroke-width="6" stroke-linecap="round"/>`
+    + `<rect x="${x-6.5}" y="${y-24}" width="13" height="17" rx="5" fill="#C17A3A"/><circle cx="${x}" cy="${y-29}" r="6" fill="#C17A3A"/>`
+    + `<circle cx="${x-2}" cy="${y-30}" r=".9" fill="#3A1E10"/><circle cx="${x+2}" cy="${y-30}" r=".9" fill="#3A1E10"/><path d="M${x-2} ${y-27.4} q2 1.6 4 0" stroke="#fff" stroke-width=".9" fill="none"/>`
+    + `<circle cx="${x}" cy="${y-20}" r="1.3" fill="#D32F2F"/><circle cx="${x}" cy="${y-15.5}" r="1.3" fill="#3B8F46"/><circle cx="${x}" cy="${y-11}" r="1.3" fill="#D32F2F"/>`
+    + `<path d="M${x-13} ${y-17} q1 -2 2 0 q1 -2 2 0 M${x+9} ${y-17} q1 -2 2 0 q1 -2 2 0 M${x-8} ${y-3} q1 -2 2 0 M${x+5} ${y-3} q1 -2 2 0" stroke="#fff" stroke-width=".9" fill="none"/>`,
+  yulelog:(x,y)=>`<rect x="${x-18}" y="${y-15}" width="33" height="14" rx="7" fill="#5A3524" stroke="${E}"/><path d="M${x-14} ${y-11} q6 2 12 -1 q6 -2 12 1 M${x-15} ${y-6} q7 2 14 0 q6 -2 13 0" stroke="#432517" stroke-width="1.2" fill="none"/>`
+    + `<ellipse cx="${x+15}" cy="${y-8}" rx="4" ry="7" fill="#7A4A30" stroke="${E}"/><path d="M${x+15} ${y-8} m0 -1 q2 0 2 2 q0 3 -3 3 q-3 0 -3 -4 q0 -4 4 -4" stroke="#EADBC4" stroke-width="1" fill="none"/>`
+    + [[-12,-14],[-5,-15],[3,-14],[9,-15],[-8,-13]].map(([a,b])=>`<circle cx="${x+a}" cy="${y+b}" r=".9" fill="#fff" opacity=".85"/>`).join('') + HOLLY(x - 3, y - 15, .85),
+  xmascake:(x,y)=>`<rect x="${x-14}" y="${y-22}" width="28" height="22" rx="2" fill="#FBF7EE" stroke="${E}"/><ellipse cx="${x}" cy="${y-22}" rx="14" ry="3.2" fill="#fff" stroke="${E}"/>`
+    + `<rect x="${x-14}" y="${y-12}" width="28" height="5" fill="#C8102E"/><path d="M${x-14} ${y-12} h28" stroke="#E7B83E" stroke-width=".8"/>` + HOLLY(x, y - 23),
+  pigsblankets:(x,y)=>D.tray(x, y, '#fff', [-11,-4,3,10].map(o=>`<g transform="rotate(${o > 0 ? 8 : -8} ${x+o} ${y-14})"><rect x="${x+o-3.4}" y="${y-26}" width="6.8" height="16" rx="3.4" fill="#C96B4A" stroke="${E}"/>`
+    + `<path d="M${x+o-3.4} ${y-21} l6.8 -3 v4 l-6.8 3 Z M${x+o-3.4} ${y-15} l6.8 -3 v3 l-6.8 3 Z" fill="#E98A7B"/></g>`).join('')),
+  sprouts:(x,y)=>`<path d="M${x} ${y} V${y-42}" stroke="#A7BE72" stroke-width="5" stroke-linecap="round"/>`
+    + [[-5,-6],[5,-10],[-5,-15],[5,-19],[-5,-24],[5,-28],[-4,-33],[4,-37],[0,-43]].map(([a,b],i)=>`<circle cx="${x+a}" cy="${y+b}" r="${i === 8 ? 5.5 : 4.6}" fill="${i % 2 ? '#7FB24E' : '#6DA544'}" stroke="${E}"/><path d="M${x+a-2.5} ${y+b-1} q2.5 -2.5 5 0" stroke="rgba(255,255,255,.4)" stroke-width="1" fill="none"/>`).join(''),
+  tinsel:(x,y)=>{ const r = seeded(99), st = ['', '', ''];
+    [[0,-8,15,6],[1,-17,12,5]].forEach(([a,b,rx,ry]) => { for (let t = 0; t < Math.PI * 2; t += .1) {
+      const px = x + a + rx * Math.cos(t), py = y + b + ry * Math.sin(t);
+      for (let q = 0; q < 3; q++) { const th = r() * Math.PI * 2, len = 2.5 + r() * 2.5, k = r(); st[k < .3 ? 0 : k < .75 ? 1 : 2] += `M${px.toFixed(1)} ${py.toFixed(1)}l${(Math.cos(th) * len).toFixed(1)} ${(Math.sin(th) * len).toFixed(1)}`; } } });
+    return `<ellipse cx="${x}" cy="${y-8}" rx="15" ry="6" fill="none" stroke="#A47A16" stroke-width="3.5"/><ellipse cx="${x+1}" cy="${y-17}" rx="12" ry="5" fill="none" stroke="#A47A16" stroke-width="3.5"/>`
+      + ['#B98B1E', '#E8BD45', '#FFF1B8'].map((c, i) => `<path d="${st[i]}" stroke="${c}" stroke-width="1.1" stroke-linecap="round"/>`).join(''); },
+  fairylights:(x,y)=>`<path d="M${x-14} ${y-4} q8 -16 16 -6 q8 10 12 -8 q-4 -12 -14 -6 q-10 6 -16 -6" stroke="#1E3326" stroke-width="1.4" fill="none"/>`
+    + [[-14,-4,'#FFD45C'],[-6,-12,'#FF5B5B'],[3,-9,'#5AB8FF'],[11,-6,'#5BE38A'],[13,-18,'#FF7BD5'],[2,-22,'#FFD45C'],[-9,-20,'#5AB8FF']].map(([a,b,c])=>`<circle cx="${x+a}" cy="${y+b+3}" r="4.5" fill="${c}" opacity=".3"/><ellipse cx="${x+a}" cy="${y+b+3}" rx="2.2" ry="3.2" fill="${c}"/>`).join(''),
+});
 const BY_NAME = [
+  // ---- Christmas, first so nothing looser further down grabs them ----
+  ['turkey foil|kitchen foil|tin foil|foil', D.box, '#C9CED2'],
+  ['turkey crown|whole turkey|turkey joint|turkey breast joint|roast turkey|turkey$', D.turkey],
+  ['christmas pudding|xmas pudding|figgy pudding', D.pudding], ['christmas cracker|xmas cracker', D.cracker], ['mince pie', D.mincebox],
+  ['chocolate coin|gold coin', D.coins], ['candy cane', D.candycane], ['gingerbread|lebkuchen', D.gingerman], ['yule log|chocolate log', D.yulelog],
+  ['christmas cake|xmas cake', D.xmascake], ['pigs in blanket', D.pigsblankets], ['brussels sprout|brussel sprout|sprout stalk|^sprouts', D.sprouts],
+  ['tinsel', D.tinsel], ['fairy light|christmas light', D.fairylights], ['brandy butter|rum butter|brandy cream|brandy sauce', D.tub, '#F3E6C4'],
+  ['after eight', D.box, '#1F4430', 22], ['eggnog|advocaat', D.bottle, '#F1E2AE'],
+  ['roses chocolates|cadbury roses|tub of chocolates|chocolate tin|box of chocolates|christmas chocolates', D.chocbox, '#7B3FA0'],
   ['sugar snap', D.pod, '#6DBE5A'],
   ['strawberry jam', D.jar, '#C8102E'], ['veggie straw', D.crisps, '#6DBE5A'], ['strawberr', D.strawberry], ['straws|cocktail stick', D.skewers], ['coconut milk drink', D.carton, '#F1ECE2'], ['rice pudding pot|porridge pot|chocolate mousse', D.dessert, '#8B5A2B'],
   ['fish cake|fish finger', D.meatballs, '#C98A45'], ['cake candle|birthday candle|scented candle|candles|tea light', D.candle, '#F6EFE6'], ['cake decoration', D.shaker],
@@ -3561,6 +3680,7 @@ function drawSnow(){
 function applyXmas(){
   const on = xmasOn();
   document.body.classList.toggle('xmas', on);
+  updateCountdown();
   if (on) { drawGarland(); drawSnow(); }
   else { $('#garland').innerHTML = ''; $('#snow').innerHTML = ''; }
   if (typeof drawTrolley === 'function' && !dock.hidden) drawTrolley();
